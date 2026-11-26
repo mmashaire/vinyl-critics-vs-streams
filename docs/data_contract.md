@@ -7,6 +7,27 @@ This project only analyzes and models data that meets a small set of clear check
 
 ---
 
+## Inspect coverage
+
+The contract validator stops on structural or value-range failures. For a descriptive
+summary of source row counts, artist-match rates, coverage by publication year, match
+methods, and the highest-review-count unmatched names, run:
+
+```bash
+python scripts/report_data_quality.py
+```
+
+The report is read-only and distinguishes artist-level match rate from the share of
+individual review-artist rows that are matched. Unmatched names can include grouping
+labels such as "various artists", so treat the ranked list as triage input rather than
+an automatic match queue. Save the JSON output with `--out` to compare snapshots:
+
+```bash
+python scripts/report_data_quality.py --out reports/data_quality.json
+```
+
+---
+
 ## What we guarantee
 
 - **Required tables & views:** these must exist and contain rows:

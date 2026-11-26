@@ -1,19 +1,20 @@
 # Vinyl: Critics vs Streams
 
-This project asks whether artists with higher Pitchfork review scores also tend to have more Spotify and YouTube activity. It combines review and listening data, matches artist names, and compares a few simple models.
+This project explores whether artists with higher Pitchfork review scores also tend to have more Spotify and YouTube activity. It combines review and track-level listening data, conservatively matches artist names, and compares a few baseline models.
 
 ## What happens
 
 1. Clean review and listening data.
-2. Match artists across the two sources.
-3. Store the results in a local SQLite database.
-4. Compare critic scores and listening activity in reports, a notebook, and dashboards.
+2. Match artists across the sources and retain unresolved names for review.
+3. Store the results and analytical views in a local SQLite warehouse.
+4. Validate the warehouse and profile source size and matching coverage.
+5. Explore critic scores and track-level streaming activity in reports, a notebook, and the dashboard.
 
 The main pipeline is `scripts/run_pipeline.py`. It runs each step in order and stops if one fails.
 
-## What the results say
+## Current results and coverage
 
-The modeling data has 282 artists. Results below use the same 57-artist test group:
+The modeling dataset has 282 artists. Results below use the same 57-artist test group:
 
 | Model | R² |
 | --- | ---: |
@@ -22,6 +23,10 @@ The modeling data has 282 artists. Results below use the same 57-artist test gro
 | Random forest | 0.560 |
 
 R² is a rough measure of how much the model explains differences between artists; higher is better. These results come from one small test group. They do not show that reviews cause listening activity or predict future success. More detail is in [the model card](reports/model_card.md) and [the metrics report](reports/metrics.json).
+
+The latest local warehouse snapshot contains 18,389 reviews and 8,801 distinct review-artist names. Of those names, 657 (7.5%) are matched to streaming data; 2,363 of 19,465 review-artist rows (12.1%) are matched. These are different coverage measures: a frequently reviewed matched artist can account for many review-artist rows. The low coverage limits how broadly the joined analysis can be interpreted. The raw datasets and warehouse are not included in Git, so these counts may change when the pipeline is rebuilt; run the report below for current local figures.
+
+The dashboard uses the warehouse's artist-level analysis view and distinguishes observed track-stream totals from monthly listeners. Its **Data Quality** page shows matching coverage by year and the most frequent unmatched names. Unmatched names can include grouping labels such as “various artists,” so the list is for triage, not an automatic match queue.
 
 ## Try it
 
@@ -59,6 +64,13 @@ To open the dashboard, first make sure `data/processed/vinyl_dw.sqlite` exists, 
 python -m streamlit run dashboard.py
 ```
 
+To inspect warehouse size and artist-matching coverage without changing the database:
+
+```bash
+python scripts/report_data_quality.py
+python scripts/report_data_quality.py --top-unmatched 25 --out reports/data_quality.json
+```
+
 You can browse the notebook at `notebooks/01_critics_vs_streams.ipynb`, the Power BI report at `reports/vinyl_critics_vs_streams_dashboard.pbix`, or the saved results in `reports/` without rebuilding the database.
 
 ## Project files
@@ -68,5 +80,6 @@ You can browse the notebook at `notebooks/01_critics_vs_streams.ipynb`, the Powe
 - `reports/`: saved results and model limitations
 - `notebooks/`: analysis
 - `tests/`: automated checks
+- `scripts/report_data_quality.py`: read-only warehouse and artist-match coverage report
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the pipeline overview, [the data dictionary](docs/data_dictionary.md) for table descriptions, and [CONTRIBUTING.md](CONTRIBUTING.md) for contributor setup.

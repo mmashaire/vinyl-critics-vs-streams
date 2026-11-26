@@ -3,6 +3,9 @@ from __future__ import annotations
 import sqlite3
 import pytest
 from pathlib import Path
+import pandas as pd
+
+from scripts.stage_to_sqlite import build_database
 
 DB_PATH = Path("data/processed/vinyl_dw.sqlite")
 
@@ -71,3 +74,66 @@ def test_views_execute_smoke() -> None:
             con.execute(f"SELECT * FROM {view} LIMIT 1").fetchall()
     finally:
         con.close()
+
+
+def test_build_database_creates_analysis_views(tmp_path: Path) -> None:
+    input_dir = tmp_path / "interim"
+    input_dir.mkdir()
+    pd.DataFrame(
+        [
+            {
+                "reviewid": 1,
+                "title": "Album",
+                "pub_year": 2000,
+                "pub_month": 1,
+                "score": 8.5,
+                "best_new_music": 0,
+            }
+        ]
+    ).to_csv(input_dir / "pitchfork_reviews.csv", index=False)
+    pd.DataFrame([{"reviewid": 1, "artist": "Pitchfork Artist"}]).to_csv(
+        input_dir / "pitchfork_review_artists.csv", index=False
+    )
+    pd.DataFrame(
+        [
+            {
+                "artist": "Stream Artist",
+                "streams": 100,
+                "yt_views": 200,
+                "yt_likes": 20,
+                "yt_comments": 5,
+                "danceability": 0.6,
+                "energy": 0.7,
+                "valence": 0.8,
+            }
+        ]
+    ).to_csv(input_dir / "spotify_youtube_clean.csv", index=False)
+
+    db_path = tmp_path / "warehouse.sqlite"
+    with sqlite3.connect(db_path) as con:
+        con.execute(
+            """
+            CREATE TABLE dim_artist (
+                artist TEXT,
+                artist_spotify TEXT,
+                match_type TEXT,
+                score REAL
+            )
+            """
+        )
+        con.execute(
+            "INSERT INTO dim_artist VALUES (?, ?, ?, ?)",
+            ("Pitchfork Artist", "Stream Artist", "exact_norm", 1.0),
+        )
+
+    build_database(db_path=db_path, input_dir=input_dir)
+
+    with sqlite3.connect(db_path) as con:
+        row = con.execute(
+            """
+            SELECT artist, review_count, avg_score, total_streams
+            FROM vw_artist_critics_vs_streams
+            """
+        ).fetchone()
+
+    assert row == ("Stream Artist", 1, 8.5, 100)

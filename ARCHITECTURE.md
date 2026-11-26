@@ -75,6 +75,14 @@ graph TD
 9. **Load Dimension** (`scripts/load_dim_artist.py`): Creates unified artist dimension
 10. **Finalize** (`scripts/stage_to_sqlite.py` + `scripts/validate_dw.py`): Builds warehouse and enforces data contracts
 
+### Data Quality Reporting
+
+`scripts/report_data_quality.py` reads the finished warehouse without modifying it.
+It summarizes source row counts, artist-name and review-row matching rates, matching
+methods, coverage by year, and frequently occurring unmatched names. Unmatched names
+can include grouping labels, so the ranked list is a triage aid rather than an
+automatic matching queue.
+
 ### Data Warehouse Schema
 - **Core Tables**: `pitchfork_reviews`, `pitchfork_review_artists`, `dim_artist`, `spotify_youtube_clean`
 - **Views**: 6 semantic views for analysis (defined in `sql/dw/create_views.sql`): `vw_review_with_artist`, `vw_unmatched_artists`, `vw_artist_summary`, `vw_artist_streams`, `vw_artist_critics_vs_streams`, `vw_artist_coverage_by_year`
@@ -86,7 +94,7 @@ graph TD
 ### Outputs
 - **Reports**: Metrics, feature importance, predictions, model card
 - **Notebook**: Exploratory analysis with visualizations
-- **Dashboard**: Streamlit app (`dashboard.py`) for interactive exploration
+- **Dashboard**: Streamlit app (`dashboard.py`) for review, artist, prediction, and data-coverage exploration; artist comparisons use the warehouse analysis view
 
 ## Key Design Decisions
 
