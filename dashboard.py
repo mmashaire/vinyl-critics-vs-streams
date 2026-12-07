@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -18,6 +19,17 @@ from scripts.report_data_quality import build_data_quality_report
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 DATABASE_PATH = PROJECT_ROOT / "data" / "processed" / "vinyl_dw.sqlite"
+
+FEATURE_SET_LABELS = {
+    "critic_only": "Critic reviews only",
+    "critic_and_audio": "Critic reviews + audio features",
+    "youtube_only": "YouTube engagement only",
+    "all_features": "All features",
+}
+MODEL_LABELS = {
+    "linear_regression": "Linear regression",
+    "random_forest": "Random forest",
+}
 
 st.set_page_config(
     page_title="Vinyl Critics vs Streams",
@@ -77,6 +89,27 @@ def load_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, Any
     predictions_df = _load_predictions()
     quality_report = build_data_quality_report(DATABASE_PATH)
     return artists_df, reviews_df, predictions_df, quality_report
+
+
+@st.cache_data
+def load_feature_set_metrics() -> pd.DataFrame:
+    """Load cross-validated scores per feature set and model from the metrics report."""
+    metrics_path = PROJECT_ROOT / "reports" / "metrics.json"
+    if not metrics_path.exists():
+        return pd.DataFrame()
+
+    metrics = pd.DataFrame(json.loads(metrics_path.read_text(encoding="utf-8")))
+    required_columns = {"feature_set", "model", "r2_mean", "r2_std"}
+    if not required_columns.issubset(metrics.columns):
+        return pd.DataFrame()
+
+    metrics = metrics[
+        metrics["feature_set"].isin(FEATURE_SET_LABELS)
+        & metrics["model"].isin(MODEL_LABELS)
+    ].copy()
+    metrics["feature_set_label"] = metrics["feature_set"].map(FEATURE_SET_LABELS)
+    metrics["model_label"] = metrics["model"].map(MODEL_LABELS)
+    return metrics
 
 
 def _load_predictions() -> pd.DataFrame:
@@ -420,14 +453,85 @@ elif page == "Data Quality":
 
 elif page == "Predictions":
     st.title("Model Predictions")
+
+    st.subheader("What explains streaming totals?")
+    feature_set_metrics = load_feature_set_metrics()
+    if feature_set_metrics.empty:
+        st.info("No cross-validated metrics found. Run models/train_baseline.py first.")
+    else:
+        dark_theme = st.context.theme.type == "dark"
+        model_colors = {
+            "Linear regression": "#338ced" if dark_theme else "#257de0",
+            "Random forest": "#e76624" if dark_theme else "#f47230",
+        }
+        fig = px.bar(
+            feature_set_metrics,
+            x="r2_mean",
+            y="feature_set_label",
+            color="model_label",
+            error_x="r2_std",
+            orientation="h",
+            barmode="group",
+            category_orders={
+                "feature_set_label": list(FEATURE_SET_LABELS.values()),
+                "model_label": list(MODEL_LABELS.values()),
+            },
+            color_discrete_map=model_colors,
+            hover_name="feature_set_label",
+            hover_data={"r2_mean": ":.3f", "r2_std": ":.3f", "feature_set_label": False},
+            labels={
+                "r2_mean": "Mean R² across folds",
+                "r2_std": "Standard deviation",
+                "feature_set_label": "",
+                "model_label": "Model",
+            },
+        )
+        fig.add_vline(x=0, line_width=1, line_color="#8c8c8c")
+        fig.update_yaxes(autorange="reversed")
+        fig.update_layout(
+            height=360,
+            barcornerradius=4,
+            bargap=0.3,
+            bargroupgap=0.08,
+            legend={"title": None, "orientation": "h", "yanchor": "bottom", "y": 1.04, "x": 0},
+            margin={"t": 40},
+        )
+        st.plotly_chart(fig, width="stretch")
+
+        first = feature_set_metrics.iloc[0]
+        st.caption(
+            f"Mean R² from {int(first['cv_folds'])}-fold cross-validation repeated "
+            f"{int(first['cv_repeats'])} times on {int(first['n_rows'])} artists; whiskers "
+            "show ±1 standard deviation across folds. An R² of 0 is no better than "
+            "predicting the average. YouTube engagement measures the same tracks' "
+            "popularity on another platform, so it is a reference point, not a critic signal."
+        )
+        with st.expander("Show as table"):
+            st.dataframe(
+                feature_set_metrics[
+                    ["feature_set_label", "model_label", "r2_mean", "r2_std", "rmse_mean"]
+                ].rename(
+                    columns={
+                        "feature_set_label": "Feature set",
+                        "model_label": "Model",
+                        "r2_mean": "Mean R²",
+                        "r2_std": "R² std. dev.",
+                        "rmse_mean": "Mean RMSE (log streams)",
+                    }
+                ),
+                hide_index=True,
+                width="stretch",
+            )
+
     if predictions_df.empty:
         st.warning("No prediction data available. Run the modeling pipeline first.")
     else:
+        st.subheader("Predictions for the most-streamed artists")
         st.caption(
-            "These saved predictions are exploratory holdout results, not forecasts "
-            "of future artist performance."
+            "Out-of-fold predictions from models that use all features, including "
+            "YouTube engagement: each artist is predicted by a model that did not "
+            "train on it. These are not forecasts of future artist performance."
         )
-        st.subheader("Prediction errors")
         performance = predictions_df.groupby("model_used").agg(
             mean_error=("prediction_error", "mean"),
             error_std=("prediction_error", "std"),
