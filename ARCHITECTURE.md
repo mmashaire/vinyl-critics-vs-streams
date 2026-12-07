@@ -60,13 +60,13 @@ graph TD
 ## Component Details
 
 ### Data Sources
-- **Pitchfork**: SQLite database export (~34K reviews)
+- **Pitchfork**: SQLite database export (~18K reviews)
 - **Spotify/YouTube**: CSV files with streaming metrics and audio features
 
 ### ETL Pipeline Stages
 1. **Extract Pitchfork** (`scripts/extract_pitchfork.py`): Exports SQLite to CSVs with SHA256 manifest
 2. **Inspect Pitchfork** (`scripts/inspect_pitchfork.py`): Validates data quality
-3. **Stage Reviews** (`scripts/stage_reviews.py`): Normalizes review data
+3. **Stage Reviews** (`scripts/stage_reviews.py`): Types review data and drops exact duplicate reviews and reviews with no artist name
 4. **Bridge Extraction** (`scripts/make_review_artists_bridge.py`): Handles multi-artist reviews
 5. **Build Artist Universe** (`scripts/build_artist_universe.py`): Aggregates Pitchfork artists
 6. **Clean Streaming Data** (`scripts/clean_spotify_youtube.py`): Deduplicates and cleans streaming data
@@ -89,12 +89,12 @@ automatic matching queue.
 
 ### Modeling Pipeline
 - **Feature Engineering** (`models/build_features.py`): Creates 14-feature dataset
-- **Model Training** (`models/train_baseline.py`): Linear Regression (R²=0.32) and Random Forest (R²=0.56)
+- **Model Training** (`models/train_baseline.py`): Compares critic-only, critic + audio, YouTube-only, and all-feature sets with linear regression and random forest, using repeated 5-fold cross-validation. Critic features alone explain little (R² ≤ 0.12); see [the model card](reports/model_card.md)
 
 ### Outputs
 - **Reports**: Metrics, feature importance, predictions, model card
 - **Notebook**: Exploratory analysis with visualizations
-- **Dashboard**: Streamlit app (`dashboard.py`) for review, artist, prediction, and data-coverage exploration; artist comparisons use the warehouse analysis view
+- **Dashboard**: Streamlit app (`dashboard.py`) for review, artist, prediction (including the feature-set comparison), and data-coverage exploration; artist comparisons use the warehouse analysis view
 
 ## Key Design Decisions
 
@@ -121,14 +121,14 @@ automatic matching queue.
 
 - **Pipeline Runtime**: ~5-10 minutes on modern hardware
 - **Memory Usage**: < 2GB peak during processing
-- **Data Volume**: ~34K reviews, 282 artists in final dataset
-- **Model Training**: < 1 minute for both models
+- **Data Volume**: ~18K reviews, 283 artists in the modeling set
+- **Model Training**: about 2 minutes for the full feature-set comparison
 
 ## Maintenance & Safety
 
 - **Backup Strategy**: Automatic DB backups with timestamps before mutations
 - **Change Tracking**: Maintenance changelog table for all operations
-- **Validation Gates**: Pipeline stops on data contract violations
+- **Validation Gates**: Pipeline stops on data contract violations; CI rebuilds the warehouse from the committed staged CSVs and runs these checks on every push
 - **Dry-Run Mode**: Available for testing changes without committing
 
 ## Future Extensions
@@ -137,5 +137,4 @@ automatic matching queue.
 - **Model Improvements**: Neural networks, hyperparameter tuning
 - **Real-time Pipeline**: Event-driven updates vs batch processing
 - **API Deployment**: REST endpoints for predictions
-- **Advanced Matching**: ML-based entity resolution</content>
-<parameter name="filePath">d:\Projects\vinyl-critics-vs-streams\ARCHITECTURE.md
+- **Advanced Matching**: ML-based entity resolution
