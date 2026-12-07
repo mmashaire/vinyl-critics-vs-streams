@@ -35,7 +35,7 @@ python scripts/report_data_quality.py --out reports/data_quality.json
   - Views: `vw_review_with_artist`, `vw_artist_summary`, `vw_artist_streams`, `vw_artist_critics_vs_streams`, `vw_unmatched_artists`
 - **Unique identifiers:** primary keys must be unique to avoid double-counting:
   - `pitchfork_reviews.reviewid`
-  - `dim_artist.artist_id`
+  - `dim_artist.artist_key` and `dim_artist.artist_norm`
   - No duplicate artist rows for the same `reviewid` in `pitchfork_review_artists`
 - **Referential integrity:** references must point to real rows (no dangling links):
   - Every `pitchfork_review_artists.reviewid` must exist in `pitchfork_reviews.reviewid`
@@ -43,9 +43,9 @@ python scripts/report_data_quality.py --out reports/data_quality.json
 - **Required fields (non-null):** essential columns must be present:
   - `pitchfork_reviews`: `reviewid`, `artist`, `score`, `pub_year`
   - `pitchfork_review_artists`: `reviewid`, `artist`
-  - `dim_artist`: `artist_id`, `pitchfork_name`
+  - `dim_artist`: `artist`, `artist_norm`
   - `vw_artist_critics_vs_streams`: fields used by notebooks/models (score, streams, etc.)
-  - Allowed to be null: `dim_artist.spotify_name` (not all artists match)
+  - Allowed to be null: `dim_artist.artist_spotify` (not all artists match)
 - **Reasonable value ranges:** numeric values must fall in sensible ranges:
   - Pitchfork `score`: 0.0 — 10.0
   - Streams, views, likes, comments: >= 0
