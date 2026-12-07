@@ -18,9 +18,17 @@ def test_filter_steps_supports_start_stop_and_skip() -> None:
         "make_review_artists_bridge",
         "build_artist_universe",
         "clean_spotify_youtube",
-        "match_artists",
+        "match_artists_offline",
         "load_dim_artist",
     ]
+
+
+def test_default_matcher_writes_the_map_that_load_dim_artist_reads() -> None:
+    from scripts import load_dim_artist, match_artists_offline
+
+    names = run_pipeline.step_names(run_pipeline.PIPELINE)
+    assert match_artists_offline.OUT_CSV == load_dim_artist.MAP
+    assert names.index("match_artists_offline") < names.index("load_dim_artist")
 
 
 def test_filter_steps_rejects_unknown_start_or_stop() -> None:

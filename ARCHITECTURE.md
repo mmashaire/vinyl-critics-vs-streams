@@ -11,10 +11,11 @@ graph TD
     E --> F[Bridge Extraction]
     F --> G[Build Artist Universe]
     G --> H[Entity Matching]
-    C --> H
+    A --> H
     H --> I[Load Reviews]
     I --> J[Load Dimension]
     J --> K[Finalize Warehouse]
+    C --> K
     K --> L[Build Features]
     L --> M[Train Models]
     M --> N[Generate Reports]
@@ -68,12 +69,14 @@ graph TD
 2. **Inspect Pitchfork** (`scripts/inspect_pitchfork.py`): Validates data quality
 3. **Stage Reviews** (`scripts/stage_reviews.py`): Normalizes review data
 4. **Bridge Extraction** (`scripts/make_review_artists_bridge.py`): Handles multi-artist reviews
-5. **Build Artist Universe** (`scripts/build_artist_universe.py`): Aggregates Pitchfork artists
+5. **Build Artist Universe** (`scripts/build_artist_universe.py`): Aggregates bridge artists from `data/interim/pitchfork_review_artists.csv` into `data/processed/artist_universe.csv`
 6. **Clean Streaming Data** (`scripts/clean_spotify_youtube.py`): Deduplicates and cleans streaming data
-7. **Entity Matching** (`scripts/match_artists.py`): Fuzzy matches artists across sources
+7. **Entity Matching** (`scripts/match_artists_offline.py`): Matches the artist universe to Spotify artist names in the local raw CSVs (exact normalized name, then token overlap) and writes `data/processed/artist_map.csv`
 8. **Load Reviews** (`scripts/load_reviews_and_bridge.py`): Populates staging tables
-9. **Load Dimension** (`scripts/load_dim_artist.py`): Creates unified artist dimension
+9. **Load Dimension** (`scripts/load_dim_artist.py`): Creates unified artist dimension from `data/processed/artist_map.csv`
 10. **Finalize** (`scripts/stage_to_sqlite.py` + `scripts/validate_dw.py`): Builds warehouse and enforces data contracts
+
+Steps 1–7 only read and write files. The warehouse (`data/processed/vinyl_dw.sqlite`) is created in step 8, so earlier steps must not read from it.
 
 ### Data Quality Reporting
 
@@ -137,5 +140,4 @@ automatic matching queue.
 - **Model Improvements**: Neural networks, hyperparameter tuning
 - **Real-time Pipeline**: Event-driven updates vs batch processing
 - **API Deployment**: REST endpoints for predictions
-- **Advanced Matching**: ML-based entity resolution</content>
-<parameter name="filePath">d:\Projects\vinyl-critics-vs-streams\ARCHITECTURE.md
+- **Advanced Matching**: ML-based entity resolution

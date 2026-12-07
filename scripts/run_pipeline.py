@@ -8,7 +8,6 @@ The goal is boring reliability:
 - print the exact commands being executed
 
 Optional extras:
-- match_artists_offline.py can be included with --run-offline-match
 - verify_manifest.py can be run with --old-manifest and --new-manifest
 """
 
@@ -28,7 +27,7 @@ PIPELINE: List[Tuple[str, str]] = [
     ("make_review_artists_bridge", "make_review_artists_bridge.py"),
     ("build_artist_universe", "build_artist_universe.py"),
     ("clean_spotify_youtube", "clean_spotify_youtube.py"),
-    ("match_artists", "match_artists.py"),
+    ("match_artists_offline", "match_artists_offline.py"),
     ("load_reviews_and_bridge", "load_reviews_and_bridge.py"),
     ("load_dim_artist", "load_dim_artist.py"),
     ("stage_to_sqlite", "stage_to_sqlite.py"),
@@ -36,7 +35,6 @@ PIPELINE: List[Tuple[str, str]] = [
 ]
 
 OPTIONAL_STEPS: List[Tuple[str, str]] = [
-    ("match_artists_offline", "match_artists_offline.py"),
     ("verify_manifest", "verify_manifest.py"),
 ]
 
@@ -104,11 +102,6 @@ def main() -> int:
     parser.add_argument("--until", dest="stop", help="Stop at this step (inclusive).")
     parser.add_argument("--skip", action="append", default=[], help="Skip a step name. Repeatable.")
     parser.add_argument(
-        "--run-offline-match",
-        action="store_true",
-        help="Also run match_artists_offline.py after match_artists.py.",
-    )
-    parser.add_argument(
         "--old-manifest",
         type=str,
         help="Old manifest JSON path (enables verify_manifest.py).",
@@ -145,7 +138,6 @@ def main() -> int:
         return 2
 
     # Decide which optional steps should run.
-    run_offline_match = bool(args.run_offline_match)
     run_manifest_check = bool(args.old_manifest and args.new_manifest)
 
     if (args.old_manifest and not args.new_manifest) or (
@@ -167,15 +159,6 @@ def main() -> int:
         return 2
 
     # Check optional scripts only if requested.
-    if run_offline_match:
-        p = scripts_dir() / "match_artists_offline.py"
-        if not p.exists():
-            print(
-                "Error: --run-offline-match was set but match_artists_offline.py is missing.",
-                file=sys.stderr,
-            )
-            return 2
-
     if run_manifest_check:
         p = scripts_dir() / "verify_manifest.py"
         if not p.exists():
@@ -191,8 +174,6 @@ def main() -> int:
     print("Steps to run:")
     for name, fn in selected:
         print(f"  - {name} ({fn})")
-    if run_offline_match:
-        print("  - match_artists_offline (match_artists_offline.py)")
     if run_manifest_check:
         print("  - verify_manifest (verify_manifest.py)")
     if passthrough:
@@ -201,7 +182,7 @@ def main() -> int:
         print("Dry run enabled (no scripts will actually run).")
 
     started = time.time()
-    total_steps = len(selected) + (1 if run_offline_match else 0) + (1 if run_manifest_check else 0)
+    total_steps = len(selected) + (1 if run_manifest_check else 0)
     step_no = 0
 
     for name, fn in selected:
@@ -217,24 +198,6 @@ def main() -> int:
 
         took = time.time() - step_started
         print(f"Done: {name} ({took:.1f}s)")
-
-        # Optional offline match right after the main match step.
-        if name == "match_artists" and run_offline_match:
-            step_no += 1
-            off_started = time.time()
-            print(f"\n=== [{step_no}/{total_steps}] match_artists_offline ===")
-            code2 = run_script(
-                scripts_dir() / "match_artists_offline.py", passthrough, args.dry_run
-            )
-            if code2 != 0:
-                took2 = time.time() - off_started
-                print(
-                    f"\nFailed at step 'match_artists_offline' (exit {code2}) after {took2:.1f}s.",
-                    file=sys.stderr,
-                )
-                return code2
-            took2 = time.time() - off_started
-            print(f"Done: match_artists_offline ({took2:.1f}s)")
 
     # Optional manifest comparison (runs at the very end).
     if run_manifest_check:
