@@ -1,11 +1,12 @@
 import re
-import sqlite3
 import unicodedata
 from pathlib import Path
 
 import pandas as pd
 
-DB = Path("data/processed/vinyl_dw.sqlite")
+# Written by make_review_artists_bridge.py. Read the CSV, not the warehouse:
+# this step runs before load_reviews_and_bridge.py creates the warehouse.
+BRIDGE = Path("data/interim/pitchfork_review_artists.csv")
 OUT = Path("data/processed/artist_universe.csv")
 
 FEAT_PAT = re.compile(r"\b(feat\.?|ft\.?)\b.*$", flags=re.IGNORECASE)
@@ -21,15 +22,13 @@ def norm(s: str) -> str:
     return s.casefold()
 
 
-with sqlite3.connect(DB) as con:
-    df = pd.read_sql_query(
-        """
-        SELECT artist, COUNT(*) AS n_reviews
-        FROM pitchfork_review_artists
-        GROUP BY artist
-    """,
-        con,
-    )
+if not BRIDGE.exists():
+    raise FileNotFoundError(f"Missing {BRIDGE}. Run make_review_artists_bridge.py first.")
+
+# Review count per bridge artist. read_csv defaults match load_reviews_and_bridge.py,
+# so these are the same artist values that later land in the warehouse.
+bridge = pd.read_csv(BRIDGE)
+df = bridge.groupby("artist", as_index=False).size().rename(columns={"size": "n_reviews"})
 
 # Split obvious compound credits (A & B, A/B, A + B) into separate rows too
 rows = []
