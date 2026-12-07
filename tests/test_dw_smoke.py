@@ -5,7 +5,7 @@ import pytest
 from pathlib import Path
 import pandas as pd
 
-from scripts.stage_to_sqlite import build_database
+from scripts.stage_to_sqlite import build_database, table_sources
 
 DB_PATH = Path("data/processed/vinyl_dw.sqlite")
 
@@ -137,3 +137,14 @@ def test_build_database_creates_analysis_views(tmp_path: Path) -> None:
         ).fetchone()
 
     assert row == ("Stream Artist", 1, 8.5, 100)
+
+
+def test_staged_reviews_replace_raw_export(tmp_path: Path) -> None:
+    for name in ("pitchfork_reviews", "pitchfork_reviews_typed", "spotify_youtube_clean"):
+        (tmp_path / f"{name}.csv").write_text("x\n1\n", encoding="utf-8")
+
+    sources = table_sources(tmp_path)
+
+    assert sources["pitchfork_reviews"].name == "pitchfork_reviews_typed.csv"
+    assert "pitchfork_reviews_typed" not in sources
+    assert sources["spotify_youtube_clean"].name == "spotify_youtube_clean.csv"

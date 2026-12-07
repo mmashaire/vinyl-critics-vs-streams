@@ -18,9 +18,16 @@ Use the pipeline entry point to verify wiring without running the full ETL:
 - `python scripts/run_pipeline.py --list`
 - `python scripts/run_pipeline.py --dry-run`
 
-If you do need to rebuild outputs locally, run:
+To build the warehouse from the committed staged CSVs (no raw data needed), run:
+
+- `python scripts/run_pipeline.py --from load_reviews_and_bridge`
+
+With the raw source files in `data/raw/`, rebuild everything with:
 
 - `python scripts/run_pipeline.py`
+
+If a change affects modeling, rerun `python models/build_features.py` and
+`python models/train_baseline.py` and commit the updated files in `reports/`.
 
 ## Review expectations
 

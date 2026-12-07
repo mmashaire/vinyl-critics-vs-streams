@@ -53,6 +53,16 @@ python scripts/report_data_quality.py --out reports/data_quality.json
 
 If any of the above checks fail, the dataset does not meet the contract and processing should stop.
 
+## Staging rules
+
+`scripts/stage_reviews.py` fixes two known problems in the raw review export before anything
+is loaded, so a fresh rebuild meets the checks above without manual patching:
+
+- Exact duplicate review rows are dropped (4 in the current export). A review ID that repeats
+  with different content stops the pipeline instead.
+- Reviews with no artist name are dropped (2 in the current export), because they cannot be
+  attributed to an artist.
+
 ---
 
 ## What we do not promise
@@ -65,7 +75,8 @@ If any of the above checks fail, the dataset does not meet the contract and proc
 
 ## Verify locally
 
-Run the pipeline and checks:
+Run the pipeline and checks. Without the raw downloads, build from the committed staged CSVs
+with `--from load_reviews_and_bridge`:
 
 ```bash
 python scripts/run_pipeline.py

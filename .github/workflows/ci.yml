@@ -28,12 +28,13 @@ jobs:
           python scripts/run_pipeline.py --list
           python scripts/run_pipeline.py --dry-run
 
-      - name: Run ETL pipeline
+      - name: Build and validate warehouse
         run: |
           if [ -f "data/raw/pitchfork/database.sqlite" ]; then
             python scripts/run_pipeline.py
           else
-            echo "Raw data not available in CI, skipping pipeline. Run locally to build warehouse."
+            echo "Raw data is not in Git; building the warehouse from the committed staged CSVs."
+            python scripts/run_pipeline.py --from load_reviews_and_bridge
           fi
 
       - name: Run unit tests
